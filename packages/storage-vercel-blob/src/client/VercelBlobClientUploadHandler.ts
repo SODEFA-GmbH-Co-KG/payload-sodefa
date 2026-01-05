@@ -20,12 +20,18 @@ export const VercelBlobClientUploadHandler =
       serverURL,
       updateFilename,
     }) => {
+      const encodedName = encodeURIComponent(file.name)
+      const handlerPath = serverHandlerPath.startsWith('/')
+        ? serverHandlerPath
+        : `/${serverHandlerPath}`
       const endpointRoute = formatAdminURL({
-        apiRoute,
-        path: serverHandlerPath,
+        adminRoute: '',
+        basePath: apiRoute,
+        path: handlerPath as `/${string}`,
         serverURL,
       })
-      const result = await upload(`${prefix}${file.name}`, file, {
+
+      const result = await upload(`${prefix}${encodedName}`, file, {
         access: 'public',
         clientPayload: collectionSlug,
         contentType: file.type,
@@ -34,7 +40,15 @@ export const VercelBlobClientUploadHandler =
 
       // Update filename with suffix from returned url
       if (addRandomSuffix) {
-        updateFilename(result.url.replace(`${baseURL}/`, ''))
+        let uploadedPath = result.url
+        try {
+          const parsedUrl = new URL(result.url)
+          uploadedPath = parsedUrl.pathname.replace(/^\/+/, '')
+        } catch {
+          const normalizedBaseURL = baseURL.replace(/\/+$/, '')
+          uploadedPath = result.url.replace(`${normalizedBaseURL}/`, '')
+        }
+        updateFilename(decodeURIComponent(uploadedPath))
       }
 
       return { prefix }
